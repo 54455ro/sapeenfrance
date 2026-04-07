@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { uploadProductImage, type Product } from "@/lib/supabase-helpers";
-import { Loader2, Upload } from "lucide-react";
+import { Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 type FormData = {
@@ -15,15 +15,17 @@ type FormData = {
   category: string;
   image_url: string;
   in_stock: boolean;
+  extra_images: string[];
 };
 
 interface ProductFormProps {
   product?: Product | null;
-  onSubmit: (data: Omit<Product, "id" | "created_at" | "updated_at">) => Promise<void>;
+  existingImages?: string[];
+  onSubmit: (data: Omit<Product, "id" | "created_at" | "updated_at">, extraImages: string[]) => Promise<void>;
   onCancel: () => void;
 }
 
-export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
+export function ProductForm({ product, existingImages = [], onSubmit, onCancel }: ProductFormProps) {
   const [form, setForm] = useState<FormData>({
     name: product?.name ?? "",
     description: product?.description ?? "",
@@ -31,22 +33,45 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
     category: product?.category ?? "",
     image_url: product?.image_url ?? "",
     in_stock: product?.in_stock ?? true,
+    extra_images: existingImages,
   });
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
     setUploading(true);
     try {
-      const url = await uploadProductImage(file);
-      setForm((f) => ({ ...f, image_url: url }));
-      toast.success("Image uploadée");
+      const urls: string[] = [];
+      for (const file of Array.from(files)) {
+        const url = await uploadProductImage(file);
+        urls.push(url);
+      }
+      if (!form.image_url && urls.length > 0) {
+        setForm((f) => ({ ...f, image_url: urls[0], extra_images: [...f.extra_images, ...urls.slice(1)] }));
+      } else {
+        setForm((f) => ({ ...f, extra_images: [...f.extra_images, ...urls] }));
+      }
+      toast.success(`${urls.length} image(s) uploadée(s)`);
     } catch {
       toast.error("Erreur lors de l'upload");
     } finally {
       setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setForm((f) => ({ ...f, extra_images: f.extra_images.filter((_, i) => i !== index) }));
+  };
+
+  const removeMainImage = () => {
+    if (form.extra_images.length > 0) {
+      const [newMain, ...rest] = form.extra_images;
+      setForm((f) => ({ ...f, image_url: newMain, extra_images: rest }));
+    } else {
+      setForm((f) => ({ ...f, image_url: "" }));
     }
   };
 
@@ -65,11 +90,13 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
         category: form.category.trim() || null,
         image_url: form.image_url || null,
         in_stock: form.in_stock,
-      });
+      }, form.extra_images);
     } finally {
       setSaving(false);
     }
   };
+
+  const allImages = [form.image_url, ...form.extra_images].filter(Boolean);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -95,15 +122,33 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
       </div>
 
       <div className="space-y-2">
-        <Label>Image</Label>
-        {form.image_url && (
-          <img src={form.image_url} alt="Aperçu" className="h-32 w-32 rounded-lg object-cover border" />
+        <Label>Images ({allImages.length})</Label>
+        {allImages.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {form.image_url && (
+              <div className="relative h-20 w-20">
+                <img src={form.image_url} alt="Principal" className="h-full w-full rounded-lg object-cover border" />
+                <button type="button" onClick={removeMainImage} className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center">
+                  <X className="h-3 w-3" />
+                </button>
+                <span className="absolute bottom-0 left-0 right-0 text-[10px] text-center bg-primary/80 text-primary-foreground rounded-b-lg">Principal</span>
+              </div>
+            )}
+            {form.extra_images.map((url, i) => (
+              <div key={i} className="relative h-20 w-20">
+                <img src={url} alt={`Image ${i + 2}`} className="h-full w-full rounded-lg object-cover border" />
+                <button type="button" onClick={() => removeImage(i)} className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
         )}
         <div>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted">
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {uploading ? "Upload..." : "Choisir une image"}
-            <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+            {uploading ? "Upload..." : "Ajouter des images"}
+            <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
           </label>
         </div>
       </div>

@@ -2,15 +2,28 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
 export type Product = Tables<"products">;
+export type ProductImage = Tables<"product_images">;
 
 export async function fetchProducts() {
   const { data, error } = await supabase
     .from("products")
-    .select("*")
+    .select("*, product_images(*)")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
 }
+
+export async function fetchProduct(id: string) {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*, product_images(*)")
+    .eq("id", id)
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export type ProductWithImages = Awaited<ReturnType<typeof fetchProduct>>;
 
 export async function createProduct(product: Omit<Product, "id" | "created_at" | "updated_at">) {
   const { data, error } = await supabase.from("products").insert(product).select().single();
@@ -36,4 +49,14 @@ export async function uploadProductImage(file: File) {
   if (error) throw error;
   const { data } = supabase.storage.from("product-images").getPublicUrl(name);
   return data.publicUrl;
+}
+
+export async function addProductImage(productId: string, imageUrl: string, position: number) {
+  const { error } = await supabase.from("product_images").insert({ product_id: productId, image_url: imageUrl, position });
+  if (error) throw error;
+}
+
+export async function deleteProductImage(id: string) {
+  const { error } = await supabase.from("product_images").delete().eq("id", id);
+  if (error) throw error;
 }
