@@ -1,0 +1,39 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
+
+export type Product = Tables<"products">;
+
+export async function fetchProducts() {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function createProduct(product: Omit<Product, "id" | "created_at" | "updated_at">) {
+  const { data, error } = await supabase.from("products").insert(product).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateProduct(id: string, product: Partial<Omit<Product, "id" | "created_at" | "updated_at">>) {
+  const { data, error } = await supabase.from("products").update(product).eq("id", id).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteProduct(id: string) {
+  const { error } = await supabase.from("products").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function uploadProductImage(file: File) {
+  const ext = file.name.split(".").pop();
+  const name = `${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("product-images").upload(name, file);
+  if (error) throw error;
+  const { data } = supabase.storage.from("product-images").getPublicUrl(name);
+  return data.publicUrl;
+}
