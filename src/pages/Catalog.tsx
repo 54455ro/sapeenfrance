@@ -29,9 +29,8 @@ export default function Catalog() {
             <ShoppingBag className="h-6 w-6 text-primary" />
             <span className="text-xl font-bold text-foreground">Catalogue</span>
           </div>
-          <Link to="/admin">
-            <Button variant="outline" size="sm">Admin</Button>
-          </Link>
+          <div />
+
         </div>
       </header>
 

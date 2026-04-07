@@ -41,6 +41,7 @@ export default function Admin() {
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-4">
             <Link to="/">
+
               <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
             </Link>
             <h1 className="text-xl font-bold text-foreground">Administration</h1>
