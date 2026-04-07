@@ -1,0 +1,72 @@
+import { useQuery } from "@tanstack/react-query";
+import { fetchProducts } from "@/lib/supabase-helpers";
+import { ProductCard } from "@/components/ProductCard";
+import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { Search, ShoppingBag } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+
+export default function Catalog() {
+  const { data: products, isLoading } = useQuery({
+    queryKey: ["products"],
+    queryFn: fetchProducts,
+  });
+  const [search, setSearch] = useState("");
+
+  const filtered = products?.filter(
+    (p) =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.category?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b bg-card sticky top-0 z-10">
+        <div className="container flex h-16 items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="h-6 w-6 text-primary" />
+            <span className="text-xl font-bold text-foreground">Catalogue</span>
+          </div>
+          <Link to="/admin">
+            <Button variant="outline" size="sm">Admin</Button>
+          </Link>
+        </div>
+      </header>
+
+      <main className="container py-8 space-y-8">
+        {/* Search */}
+        <div className="relative max-w-md mx-auto">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Rechercher un produit..."
+            className="pl-10"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        {/* Grid */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="aspect-[4/3] rounded-xl bg-muted animate-pulse" />
+            ))}
+          </div>
+        ) : filtered && filtered.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {filtered.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-20 text-muted-foreground">
+            <ShoppingBag className="h-16 w-16 mx-auto mb-4 opacity-30" />
+            <p className="text-lg">Aucun produit trouvé</p>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
