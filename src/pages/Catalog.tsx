@@ -2,10 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchProducts } from "@/lib/supabase-helpers";
 import { ProductCard } from "@/components/ProductCard";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Search, ShoppingBag } from "lucide-react";
-import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export default function Catalog() {
   const { data: products, isLoading } = useQuery({
@@ -13,16 +12,24 @@ export default function Catalog() {
     queryFn: fetchProducts,
   });
   const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  const filtered = products?.filter(
-    (p) =>
+  const categories = useMemo(() => {
+    if (!products) return [];
+    const cats = new Set(products.map((p) => p.category).filter(Boolean) as string[]);
+    return Array.from(cats).sort();
+  }, [products]);
+
+  const filtered = products?.filter((p) => {
+    const matchesSearch =
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.category?.toLowerCase().includes(search.toLowerCase())
-  );
+      p.category?.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = !selectedCategory || p.category === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b bg-card sticky top-0 z-10">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
@@ -30,12 +37,10 @@ export default function Catalog() {
             <span className="text-xl font-bold text-foreground">Catalogue</span>
           </div>
           <div />
-
         </div>
       </header>
 
-      <main className="container py-8 space-y-8">
-        {/* Search */}
+      <main className="container py-8 space-y-6">
         <div className="relative max-w-md mx-auto">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -46,7 +51,28 @@ export default function Catalog() {
           />
         </div>
 
-        {/* Grid */}
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-2 justify-center">
+            <Badge
+              variant={selectedCategory === null ? "default" : "outline"}
+              className="cursor-pointer text-sm px-4 py-1.5"
+              onClick={() => setSelectedCategory(null)}
+            >
+              Tout
+            </Badge>
+            {categories.map((cat) => (
+              <Badge
+                key={cat}
+                variant={selectedCategory === cat ? "default" : "outline"}
+                className="cursor-pointer text-sm px-4 py-1.5"
+                onClick={() => setSelectedCategory(cat)}
+              >
+                {cat}
+              </Badge>
+            ))}
+          </div>
+        )}
+
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
