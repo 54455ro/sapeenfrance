@@ -7,7 +7,7 @@ export type ProductImage = Tables<"product_images">;
 export async function fetchProducts() {
   const { data, error } = await supabase
     .from("products")
-    .select("*, product_images(*)")
+    .select("*, product_images(*), product_sizes(*)")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
@@ -16,7 +16,7 @@ export async function fetchProducts() {
 export async function fetchProduct(id: string) {
   const { data, error } = await supabase
     .from("products")
-    .select("*, product_images(*)")
+    .select("*, product_images(*), product_sizes(*)")
     .eq("id", id)
     .single();
   if (error) throw error;
