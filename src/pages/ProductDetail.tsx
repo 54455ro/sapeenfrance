@@ -166,6 +166,26 @@ export default function ProductDetail() {
             ) : (
               <AddToCartButton product={product} images={images} />
             )}
+
+            {/* Sizes */}
+            {product.product_sizes && product.product_sizes.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-foreground">Tailles disponibles</h3>
+                <div className="flex flex-wrap gap-2">
+                  {product.product_sizes
+                    .sort((a, b) => a.position - b.position)
+                    .map((size) => (
+                      <Badge
+                        key={size.id}
+                        variant={size.in_stock ? "secondary" : "outline"}
+                        className={`text-sm px-4 py-1.5 ${!size.in_stock ? "line-through text-muted-foreground opacity-50" : ""}`}
+                      >
+                        {size.label}
+                      </Badge>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </main>

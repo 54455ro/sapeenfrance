@@ -5,8 +5,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { uploadProductImage, type Product } from "@/lib/supabase-helpers";
-import { Loader2, Upload, X } from "lucide-react";
+import { Loader2, Upload, X, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+export type SizeEntry = { label: string; in_stock: boolean };
 
 type FormData = {
   name: string;
@@ -16,16 +18,18 @@ type FormData = {
   image_url: string;
   in_stock: boolean;
   extra_images: string[];
+  sizes: SizeEntry[];
 };
 
 interface ProductFormProps {
   product?: Product | null;
   existingImages?: string[];
-  onSubmit: (data: Omit<Product, "id" | "created_at" | "updated_at">, extraImages: string[]) => Promise<void>;
+  existingSizes?: SizeEntry[];
+  onSubmit: (data: Omit<Product, "id" | "created_at" | "updated_at">, extraImages: string[], sizes: SizeEntry[]) => Promise<void>;
   onCancel: () => void;
 }
 
-export function ProductForm({ product, existingImages = [], onSubmit, onCancel }: ProductFormProps) {
+export function ProductForm({ product, existingImages = [], existingSizes = [], onSubmit, onCancel }: ProductFormProps) {
   const [form, setForm] = useState<FormData>({
     name: product?.name ?? "",
     description: product?.description ?? "",
@@ -34,6 +38,7 @@ export function ProductForm({ product, existingImages = [], onSubmit, onCancel }
     image_url: product?.image_url ?? "",
     in_stock: product?.in_stock ?? true,
     extra_images: existingImages,
+    sizes: existingSizes,
   });
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -75,11 +80,28 @@ export function ProductForm({ product, existingImages = [], onSubmit, onCancel }
     }
   };
 
+  const addSize = () => {
+    setForm((f) => ({ ...f, sizes: [...f.sizes, { label: "", in_stock: true }] }));
+  };
+
+  const updateSize = (index: number, updates: Partial<SizeEntry>) => {
+    setForm((f) => ({
+      ...f,
+      sizes: f.sizes.map((s, i) => (i === index ? { ...s, ...updates } : s)),
+    }));
+  };
+
+  const removeSize = (index: number) => {
+    setForm((f) => ({ ...f, sizes: f.sizes.filter((_, i) => i !== index) }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) { toast.error("Le nom est requis"); return; }
     const price = parseFloat(form.price);
     if (isNaN(price) || price < 0) { toast.error("Prix invalide"); return; }
+
+    const validSizes = form.sizes.filter((s) => s.label.trim());
 
     setSaving(true);
     try {
@@ -90,7 +112,7 @@ export function ProductForm({ product, existingImages = [], onSubmit, onCancel }
         category: form.category.trim() || null,
         image_url: form.image_url || null,
         in_stock: form.in_stock,
-      }, form.extra_images);
+      }, form.extra_images, validSizes);
     } finally {
       setSaving(false);
     }
@@ -151,6 +173,34 @@ export function ProductForm({ product, existingImages = [], onSubmit, onCancel }
             <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
           </label>
         </div>
+      </div>
+
+      {/* Sizes */}
+      <div className="space-y-3">
+        <Label>Tailles</Label>
+        {form.sizes.map((size, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Input
+              placeholder="Ex: S, M, L, 42..."
+              value={size.label}
+              onChange={(e) => updateSize(i, { label: e.target.value })}
+              className="flex-1"
+            />
+            <div className="flex items-center gap-1.5">
+              <Switch
+                checked={size.in_stock}
+                onCheckedChange={(v) => updateSize(i, { in_stock: v })}
+              />
+              <span className="text-xs text-muted-foreground whitespace-nowrap">En stock</span>
+            </div>
+            <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => removeSize(i)}>
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" onClick={addSize} className="gap-1">
+          <Plus className="h-3 w-3" /> Ajouter une taille
+        </Button>
       </div>
 
       <div className="flex items-center gap-3">
