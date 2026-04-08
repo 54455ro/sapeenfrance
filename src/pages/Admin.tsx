@@ -63,8 +63,11 @@ export default function Admin() {
 
   const getExistingImages = (p: ProductWithImages) => {
     const sorted = p.product_images?.sort((a, b) => a.position - b.position) ?? [];
-    // Skip the first one (main image), return the rest
     return sorted.slice(1).map((img) => img.image_url);
+  };
+
+  const getExistingSizes = (p: ProductWithImages): SizeEntry[] => {
+    return (p.product_sizes?.sort((a, b) => a.position - b.position) ?? []).map((s) => ({ label: s.label, in_stock: s.in_stock }));
   };
 
   return (
@@ -149,7 +152,7 @@ export default function Admin() {
             <DialogDescription>Remplissez les informations du produit ci-dessous.</DialogDescription>
           </DialogHeader>
           <ProductForm
-            onSubmit={async (data, extraImages) => { await addMutation.mutateAsync({ data, extraImages }); }}
+            onSubmit={async (data, extraImages, sizes) => { await addMutation.mutateAsync({ data, extraImages, sizes }); }}
             onCancel={() => setShowForm(false)}
           />
         </DialogContent>
@@ -166,7 +169,8 @@ export default function Admin() {
             <ProductForm
               product={editing}
               existingImages={getExistingImages(editing)}
-              onSubmit={async (data, extraImages) => { await editMutation.mutateAsync({ id: editing.id, data, extraImages }); }}
+              existingSizes={getExistingSizes(editing)}
+              onSubmit={async (data, extraImages, sizes) => { await editMutation.mutateAsync({ id: editing.id, data, extraImages, sizes }); }}
               onCancel={() => setEditing(null)}
             />
           )}
