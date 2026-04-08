@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useMemo, useState } from "react";
 import { Search, ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { CartSheet } from "@/components/CartSheet";
 
 export default function Catalog() {
   const { data: products, isLoading } = useQuery({
@@ -36,7 +37,7 @@ export default function Catalog() {
             <ShoppingBag className="h-6 w-6 text-primary" />
             <span className="text-xl font-bold text-foreground">Catalogue</span>
           </div>
-          <div />
+          <CartSheet />
         </div>
       </header>
 
