@@ -7,7 +7,7 @@ export type ProductImage = Tables<"product_images">;
 export async function fetchProducts() {
   const { data, error } = await supabase
     .from("products")
-    .select("*, product_images(*)")
+    .select("*, product_images(*), product_sizes(*)")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
@@ -16,7 +16,7 @@ export async function fetchProducts() {
 export async function fetchProduct(id: string) {
   const { data, error } = await supabase
     .from("products")
-    .select("*, product_images(*)")
+    .select("*, product_images(*), product_sizes(*)")
     .eq("id", id)
     .single();
   if (error) throw error;
@@ -59,4 +59,13 @@ export async function addProductImage(productId: string, imageUrl: string, posit
 export async function deleteProductImage(id: string) {
   const { error } = await supabase.from("product_images").delete().eq("id", id);
   if (error) throw error;
+}
+
+export async function saveProductSizes(productId: string, sizes: { label: string; in_stock: boolean }[]) {
+  await supabase.from("product_sizes").delete().eq("product_id", productId);
+  if (sizes.length > 0) {
+    const rows = sizes.map((s, i) => ({ product_id: productId, label: s.label, position: i, in_stock: s.in_stock }));
+    const { error } = await supabase.from("product_sizes").insert(rows);
+    if (error) throw error;
+  }
 }

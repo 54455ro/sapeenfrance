@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchProducts, createProduct, updateProduct, deleteProduct, addProductImage, deleteProductImage, type Product, type ProductWithImages } from "@/lib/supabase-helpers";
-import { ProductForm } from "@/components/ProductForm";
+import { fetchProducts, createProduct, updateProduct, deleteProduct, addProductImage, deleteProductImage, saveProductSizes, type Product, type ProductWithImages } from "@/lib/supabase-helpers";
+import { ProductForm, type SizeEntry } from "@/components/ProductForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -27,35 +27,27 @@ export default function Admin() {
   };
 
   const addMutation = useMutation({
-    mutationFn: async ({ data, extraImages }: { data: Parameters<typeof createProduct>[0]; extraImages: string[] }) => {
+    mutationFn: async ({ data, extraImages, sizes }: { data: Parameters<typeof createProduct>[0]; extraImages: string[]; sizes: SizeEntry[] }) => {
       const product = await createProduct(data);
-      // Save main image as product_image position 0
-      if (data.image_url) {
-        await addProductImage(product.id, data.image_url, 0);
+      const allUrls = [data.image_url, ...extraImages].filter(Boolean) as string[];
+      for (let i = 0; i < allUrls.length; i++) {
+        await addProductImage(product.id, allUrls[i], i);
       }
-      if (extraImages.length > 0) {
-        await saveImages(product.id, extraImages.map((url, i) => url));
-        // Re-insert with correct positions including main
-        await supabase.from("product_images").delete().eq("product_id", product.id);
-        const allUrls = [data.image_url, ...extraImages].filter(Boolean) as string[];
-        for (let i = 0; i < allUrls.length; i++) {
-          await addProductImage(product.id, allUrls[i], i);
-        }
-      }
+      await saveProductSizes(product.id, sizes);
       return product;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["products"] }); setShowForm(false); toast.success("Produit ajouté"); },
   });
 
   const editMutation = useMutation({
-    mutationFn: async ({ id, data, extraImages }: { id: string; data: Parameters<typeof updateProduct>[1]; extraImages: string[] }) => {
+    mutationFn: async ({ id, data, extraImages, sizes }: { id: string; data: Parameters<typeof updateProduct>[1]; extraImages: string[]; sizes: SizeEntry[] }) => {
       await updateProduct(id, data);
-      // Rebuild product_images
       await supabase.from("product_images").delete().eq("product_id", id);
       const allUrls = [data.image_url, ...extraImages].filter(Boolean) as string[];
       for (let i = 0; i < allUrls.length; i++) {
         await addProductImage(id, allUrls[i], i);
       }
+      await saveProductSizes(id, sizes);
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["products"] }); setEditing(null); toast.success("Produit mis à jour"); },
   });
@@ -71,8 +63,11 @@ export default function Admin() {
 
   const getExistingImages = (p: ProductWithImages) => {
     const sorted = p.product_images?.sort((a, b) => a.position - b.position) ?? [];
-    // Skip the first one (main image), return the rest
     return sorted.slice(1).map((img) => img.image_url);
+  };
+
+  const getExistingSizes = (p: ProductWithImages): SizeEntry[] => {
+    return (p.product_sizes?.sort((a, b) => a.position - b.position) ?? []).map((s) => ({ label: s.label, in_stock: s.in_stock }));
   };
 
   return (
@@ -157,7 +152,7 @@ export default function Admin() {
             <DialogDescription>Remplissez les informations du produit ci-dessous.</DialogDescription>
           </DialogHeader>
           <ProductForm
-            onSubmit={async (data, extraImages) => { await addMutation.mutateAsync({ data, extraImages }); }}
+            onSubmit={async (data, extraImages, sizes) => { await addMutation.mutateAsync({ data, extraImages, sizes }); }}
             onCancel={() => setShowForm(false)}
           />
         </DialogContent>
@@ -174,7 +169,8 @@ export default function Admin() {
             <ProductForm
               product={editing}
               existingImages={getExistingImages(editing)}
-              onSubmit={async (data, extraImages) => { await editMutation.mutateAsync({ id: editing.id, data, extraImages }); }}
+              existingSizes={getExistingSizes(editing)}
+              onSubmit={async (data, extraImages, sizes) => { await editMutation.mutateAsync({ id: editing.id, data, extraImages, sizes }); }}
               onCancel={() => setEditing(null)}
             />
           )}
