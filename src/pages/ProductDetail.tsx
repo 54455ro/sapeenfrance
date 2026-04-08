@@ -2,9 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import { fetchProduct } from "@/lib/supabase-helpers";
 import { useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Package } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Package, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useCart } from "@/contexts/CartContext";
+import { CartSheet } from "@/components/CartSheet";
+import { toast } from "sonner";
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
@@ -59,12 +62,13 @@ export default function ProductDetail() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b bg-card sticky top-0 z-10">
-        <div className="container flex h-14 items-center">
+        <div className="container flex h-14 items-center justify-between">
           <Link to="/">
             <Button variant="ghost" size="sm" className="gap-1">
               <ArrowLeft className="h-4 w-4" /> Retour
             </Button>
           </Link>
+          <CartSheet />
         </div>
       </header>
 
@@ -155,14 +159,39 @@ export default function ProductDetail() {
               {product.price.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
             </p>
 
-            {!product.in_stock && (
+            {!product.in_stock ? (
               <Badge variant="outline" className="text-destructive border-destructive text-sm">
                 Rupture de stock
               </Badge>
+            ) : (
+              <AddToCartButton product={product} images={images} />
             )}
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+function AddToCartButton({ product, images }: { product: { id: string; name: string; price: number }; images: string[] }) {
+  const { addItem } = useCart();
+
+  return (
+    <Button
+      size="lg"
+      className="w-full gap-2 text-base"
+      onClick={() => {
+        addItem({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          image_url: images[0] ?? null,
+        });
+        toast.success("Ajouté au panier");
+      }}
+    >
+      <ShoppingCart className="h-5 w-5" />
+      Ajouter au panier
+    </Button>
   );
 }
