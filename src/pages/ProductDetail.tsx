@@ -154,25 +154,79 @@ export default function ProductDetail() {
   );
 }
 
-function AddToCartButton({ product, images }: { product: { id: string; name: string; price: number }; images: string[] }) {
+function ProductInfo({ product, images }: { product: any; images: string[] }) {
   const { addItem } = useCart();
+  const sizes = product.product_sizes?.sort((a: any, b: any) => a.position - b.position) ?? [];
+  const hasSizes = sizes.length > 0;
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+
+  const handleAdd = () => {
+    if (hasSizes && !selectedSize) {
+      toast.error("Veuillez sélectionner une taille");
+      return;
+    }
+    addItem({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      image_url: images[0] ?? null,
+      size: selectedSize,
+    });
+    toast.success("Ajouté au panier");
+  };
 
   return (
-    <Button
-      size="lg"
-      className="w-full gap-2 text-base"
-      onClick={() => {
-        addItem({
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          image_url: images[0] ?? null,
-        });
-        toast.success("Ajouté au panier");
-      }}
-    >
-      <ShoppingCart className="h-5 w-5" />
-      Ajouter au panier
-    </Button>
+    <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+      <div className="space-y-3">
+        {product.category && (
+          <Badge className="bg-primary/90 text-primary-foreground">{product.category}</Badge>
+        )}
+        <h1 className="text-2xl lg:text-3xl font-bold text-foreground">{product.name}</h1>
+      </div>
+
+      <p className="text-3xl lg:text-4xl font-bold text-primary">
+        {product.price.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
+      </p>
+
+      {!product.in_stock ? (
+        <Badge variant="outline" className="text-destructive border-destructive text-sm">
+          Rupture de stock
+        </Badge>
+      ) : (
+        <>
+          <Button size="lg" className="w-full gap-2 text-base" onClick={handleAdd}>
+            <ShoppingCart className="h-5 w-5" />
+            Ajouter au panier
+          </Button>
+
+          {hasSizes && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-foreground">Tailles disponibles</h3>
+              <div className="flex flex-wrap gap-2">
+                {sizes.map((size: any) => {
+                  const isSelected = selectedSize === size.label;
+                  return (
+                    <button
+                      key={size.id}
+                      disabled={!size.in_stock}
+                      onClick={() => setSelectedSize(isSelected ? null : size.label)}
+                      className={`text-sm px-4 py-1.5 rounded-md border-2 transition-colors font-medium ${
+                        !size.in_stock
+                          ? "line-through text-muted-foreground opacity-50 border-transparent cursor-not-allowed"
+                          : isSelected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-secondary text-secondary-foreground hover:border-primary/50"
+                      }`}
+                    >
+                      {size.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
