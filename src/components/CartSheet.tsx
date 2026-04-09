@@ -1,6 +1,6 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { useCart } from "@/contexts/CartContext";
+import { useCart, cartKey } from "@/contexts/CartContext";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -32,7 +32,7 @@ export function CartSheet() {
           <>
             <div className="flex-1 overflow-y-auto space-y-4 py-4">
               {items.map((item) => (
-                <div key={item.id} className="flex gap-3 items-start">
+                <div key={cartKey(item.id, item.size)} className="flex gap-3 items-start">
                   <div className="h-16 w-16 shrink-0 rounded-lg overflow-hidden bg-muted">
                     {item.image_url ? (
                       <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" />
@@ -43,19 +43,21 @@ export function CartSheet() {
                     )}
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
-                    <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {item.name}{item.size ? ` — ${item.size}` : ""}
+                    </p>
                     <p className="text-sm font-bold text-primary">
                       {item.price.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
                     </p>
                     <div className="flex items-center gap-2">
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, item.quantity - 1)}>
+                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(cartKey(item.id, item.size), item.quantity - 1)}>
                         <Minus className="h-3 w-3" />
                       </Button>
                       <span className="text-sm w-6 text-center text-foreground">{item.quantity}</span>
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, item.quantity + 1)}>
+                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(cartKey(item.id, item.size), item.quantity + 1)}>
                         <Plus className="h-3 w-3" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive ml-auto" onClick={() => removeItem(item.id)}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive ml-auto" onClick={() => removeItem(cartKey(item.id, item.size))}>
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
