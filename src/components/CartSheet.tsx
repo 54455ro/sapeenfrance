@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const SHIPPING_FEE = 6;
 
@@ -17,15 +18,34 @@ export function CartSheet() {
 
   const handleChange = (field: string, value: string) => setForm((p) => ({ ...p, [field]: value }));
 
-  const handleSubmit = () => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
     if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.address) {
       toast.error("Veuillez remplir tous les champs");
       return;
     }
-    toast.success("Commande envoyée avec succès !");
-    clearCart();
-    setShowCheckout(false);
-    setForm({ firstName: "", lastName: "", email: "", phone: "", address: "" });
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("submit-order", {
+        body: {
+          ...form,
+          items: items.map((i) => ({ name: i.name, size: i.size, quantity: i.quantity, price: i.price })),
+          totalPrice,
+          shippingFee: SHIPPING_FEE,
+        },
+      });
+      if (error) throw error;
+      toast.success("Commande envoyée avec succès !");
+      clearCart();
+      setShowCheckout(false);
+      setForm({ firstName: "", lastName: "", email: "", phone: "", address: "" });
+    } catch (e) {
+      console.error(e);
+      toast.error("Erreur lors de l'envoi de la commande");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -96,8 +116,8 @@ export function CartSheet() {
                 <span className="text-foreground">Total</span>
                 <span className="text-primary">{(totalPrice + SHIPPING_FEE).toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}</span>
               </div>
-              <Button className="w-full" size="lg" onClick={handleSubmit}>
-                Confirmer la commande
+              <Button className="w-full" size="lg" onClick={handleSubmit} disabled={submitting}>
+                {submitting ? "Envoi en cours…" : "Confirmer la commande"}
               </Button>
             </div>
           </div>
