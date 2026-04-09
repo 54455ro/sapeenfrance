@@ -147,46 +147,7 @@ export default function ProductDetail() {
           </div>
 
           {/* Right: Product info */}
-          <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-            <div className="space-y-3">
-              {product.category && (
-                <Badge className="bg-primary/90 text-primary-foreground">{product.category}</Badge>
-              )}
-              <h1 className="text-2xl lg:text-3xl font-bold text-foreground">{product.name}</h1>
-            </div>
-
-            <p className="text-3xl lg:text-4xl font-bold text-primary">
-              {product.price.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
-            </p>
-
-            {!product.in_stock ? (
-              <Badge variant="outline" className="text-destructive border-destructive text-sm">
-                Rupture de stock
-              </Badge>
-            ) : (
-              <AddToCartButton product={product} images={images} />
-            )}
-
-            {/* Sizes */}
-            {product.product_sizes && product.product_sizes.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-foreground">Tailles disponibles</h3>
-                <div className="flex flex-wrap gap-2">
-                  {product.product_sizes
-                    .sort((a, b) => a.position - b.position)
-                    .map((size) => (
-                      <Badge
-                        key={size.id}
-                        variant={size.in_stock ? "secondary" : "outline"}
-                        className={`text-sm px-4 py-1.5 ${!size.in_stock ? "line-through text-muted-foreground opacity-50" : ""}`}
-                      >
-                        {size.label}
-                      </Badge>
-                    ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <ProductInfo product={product} images={images} />
         </div>
       </main>
     </div>
