@@ -5,20 +5,23 @@ const corsHeaders = {
 
 const SHEET_ID = "1N_mxvPJ8IhKPMYmvDCIGuHAtTxAaM1Pdpfo3_GWh3lA";
 
+function toBase64Url(str: string): string {
+  return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 async function getAccessToken(serviceAccount: { client_email: string; private_key: string }) {
-  const header = btoa(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const header = toBase64Url(btoa(JSON.stringify({ alg: "RS256", typ: "JWT" })));
   const now = Math.floor(Date.now() / 1000);
-  const claimSet = btoa(JSON.stringify({
+  const claimSet = toBase64Url(btoa(JSON.stringify({
     iss: serviceAccount.client_email,
     scope: "https://www.googleapis.com/auth/spreadsheets",
     aud: "https://oauth2.googleapis.com/token",
     exp: now + 3600,
     iat: now,
-  }));
+  })));
 
   const textToSign = `${header}.${claimSet}`;
 
-  // Import RSA private key
   const pemContents = serviceAccount.private_key
     .replace(/-----BEGIN PRIVATE KEY-----/, "")
     .replace(/-----END PRIVATE KEY-----/, "")
@@ -39,12 +42,8 @@ async function getAccessToken(serviceAccount: { client_email: string; private_ke
     new TextEncoder().encode(textToSign)
   );
 
-  const base64Signature = btoa(String.fromCharCode(...new Uint8Array(signature)));
-  // URL-safe base64
-  const jwt = `${header}.${claimSet}.${base64Signature}`
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  const base64Signature = toBase64Url(btoa(String.fromCharCode(...new Uint8Array(signature))));
+  const jwt = `${header}.${claimSet}.${base64Signature}`;
 
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
