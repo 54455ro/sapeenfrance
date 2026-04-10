@@ -76,12 +76,9 @@ Deno.serve(async (req) => {
       });
     }
 
-    const privateKey = Deno.env.get("GOOGLE_PRIVATE_KEY");
-    if (!privateKey) throw new Error("GOOGLE_PRIVATE_KEY not set");
-
     const serviceAccount = {
       client_email: "service-account@automatic-gamma-492816-m5.iam.gserviceaccount.com",
-      private_key: privateKey,
+      private_key: "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCzUnpR9Iea8Cz3\nxClGnRCxgBjCjZBgQX0YFJQcZjb9xDaE36Bc5FTL+79/u3CwngF2d+9c9RZKv43n\nHiJTwk/cpX6jI5pqX/C/Vdqpbt/fg8cmPQEA/duXbUmr7jcNHuUJCod3/cLLF6IO\n3iKtdz8jZ7JncrrU1en7YjZJLgX3akojDwgInxW++U+fcPYdJ1rcRDsD4Y71dcj+\nJ+6Ce8cKQw3R0gFql0BsBQH6MCEFUXI3lCe9VvpJs3itn7dihnh3v5k5XeC3w6Az\n8K0iF9CUvvf5YIUqbvIq4WmGSSk7v7hZLmI+zEoiGn+Lu4cdCxmNZzaMwnk60DF5\ncng7m1BrAgMBAAECggEADMGTPf09IEJxkHZ90S4fH+FS4ZQcbxx5f5sHJjYHN2ob\nzrvxtmnvtksERlvZGldDF2BUwLIWkd6qg4RbQMYT1EhZh9ViiKqmf5Xl5iOi/U1s\nf0XbqmxkkJMPqJFbjS1jcY80L873amcV+iTHJrvS2/vmbwF0VOuap21HG1GQzxa8\nDtBt5LagmwF9tjraMFolaJOsZApg4DkhVfr3OkJE3VRC5SLqvcSFkRA7j02aKKYI\nb0B9qzkIH264sDvAJ2mflLFeXQ3CD4ICLLukYpTlHKRt4//g5HXT3YPlm4Hg9tiI\nIU9uX1IKFq/HhhvcklM/ubByCnCH26WF3SWa5P55wQKBgQDZfs6rOsERyTj+no/7\nm5/3Kaa680Ypn4F+lWkBMfOm1aiBF1YJDIAX7OBkm5nUH1t/F+DwsxXnKhwEiBDT\njp85BjOJk/GDaIWE7zTQACs9erM0oxkVmle6vRMSTXZ8b9HO1+RDSCJCH2zMPgkI\n4ntXvbw8eh8+MKkhjQxsAJRJOwKBgQDTEZwG2+VpPOl2B4wPvubzFpsH7tlJTC34\n9/CcarKQ6DbRLpQjYYkVFJ/puQS0AmUIP9PkW7SJKKkg9RoEDVqCMwFLlkLKL3/o\nmU73el8/cPEoBa5KwNAkdyd0zCATOQMqFx0cSVbRKxndl4hkoSWqCaVH47Yaob5t\nPLWO42wikQKBgHjb8HhSQ+tgSB2lexk0F6Y/LPmCKiEDE/CFkj4pxd2VqPdjQlnw\n6lVhOihuFwM7EZsEZ+kZezhjvAIAomkNPglwGr9+yJxfPqLqUgyrq1uUjXTYlR3e\nEJYibzCifw8TDCHG8n843GCmGc09Q8P+JtBRDQMGUco7PCD6wkZZ5Az1AoGAEW7h\n6TseXqvWSJZk/iPxZWCXm3ch4Uj2fxrTd8fkSc20QWDMgYOb0+7pKl/KwKd1+tFy\nyei9J5sBJSS5al5D/H8D+19E0vhLY0XOXOhxl4bXlEur0qbMSkbBLodxmsTZuw8/\nq0dvcUVTFJdgf5dDyiCT0zU+pEJ5vQIHqO6lztECgYEAgIItCnMOMyZjtex2jA1v\nAYAsNpZg4WeWXiXyOV67srvyBxF6WckgxIwQiZzJAp6NWqlFSfMHB2uqA9EgUjg+\ncE4ZxwWjnHcs74Yk3079Ax5A2hxJ2NOaRJxRHBK+1xpevcKUOymkCFIXmGrA+xfk\n7q5T+jxzqwnMXVsjlo9HdjE=\n-----END PRIVATE KEY-----\n",
     };
     const accessToken = await getAccessToken(serviceAccount);
 
