@@ -49,30 +49,28 @@ function normalizePrivateKey(privateKey: string) {
 function getServiceAccount(): ServiceAccount {
   const rawServiceAccount = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
 
-  if (rawServiceAccount) {
-    try {
-      const parsed = JSON.parse(rawServiceAccount) as Partial<ServiceAccount>;
-
-      if (parsed.client_email && parsed.private_key) {
-        return {
-          client_email: parsed.client_email,
-          private_key: normalizePrivateKey(parsed.private_key),
-        };
-      }
-    } catch (error) {
-      console.error("Invalid GOOGLE_SERVICE_ACCOUNT_JSON secret:", error);
-    }
+  if (!rawServiceAccount) {
+    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON secret is not configured. Please add the full JSON content of your Google service account key file.");
   }
 
-  const privateKey = Deno.env.get("GOOGLE_PRIVATE_KEY");
-  if (privateKey) {
-    return {
-      client_email: DEFAULT_SERVICE_ACCOUNT_EMAIL,
-      private_key: normalizePrivateKey(privateKey),
-    };
+  // Debug: log first 30 chars to verify format
+  console.log("GOOGLE_SERVICE_ACCOUNT_JSON starts with:", rawServiceAccount.substring(0, 30));
+
+  let parsed: Partial<ServiceAccount>;
+  try {
+    parsed = JSON.parse(rawServiceAccount);
+  } catch (error) {
+    throw new Error(`GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON. It must contain the full content of the .json key file (starting with {"type":"service_account",...}). Got: "${rawServiceAccount.substring(0, 20)}..."`);
   }
 
-  throw new Error("Google service account is not configured");
+  if (!parsed.client_email || !parsed.private_key) {
+    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is missing client_email or private_key fields.");
+  }
+
+  return {
+    client_email: parsed.client_email,
+    private_key: normalizePrivateKey(parsed.private_key),
+  };
 }
 
 function buildSheetRange(sheetName: string) {
