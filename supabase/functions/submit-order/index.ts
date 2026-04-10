@@ -4,12 +4,83 @@ const corsHeaders = {
 };
 
 const SHEET_ID = "1N_mxvPJ8IhKPMYmvDCIGuHAtTxAaM1Pdpfo3_GWh3lA";
+const DEFAULT_SHEET_NAME = "Feuille 1";
+const DEFAULT_SERVICE_ACCOUNT_EMAIL = "service-account@automatic-gamma-492816-m5.iam.gserviceaccount.com";
+
+type ServiceAccount = {
+  client_email: string;
+  private_key: string;
+};
+
+type OrderItem = {
+  name: string;
+  size?: string;
+  quantity: number;
+  price: number;
+};
+
+type SheetMetadataResult =
+  | {
+      ok: true;
+      spreadsheetTitle: string | null;
+      sheetTitles: string[];
+    }
+  | {
+      ok: false;
+      status: number;
+      body: string;
+    };
 
 function toBase64Url(str: string): string {
   return str.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function getAccessToken(serviceAccount: { client_email: string; private_key: string }) {
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function normalizePrivateKey(privateKey: string) {
+  return privateKey.replace(/\\n/g, "\n");
+}
+
+function getServiceAccount(): ServiceAccount {
+  const rawServiceAccount = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
+
+  if (rawServiceAccount) {
+    try {
+      const parsed = JSON.parse(rawServiceAccount) as Partial<ServiceAccount>;
+
+      if (parsed.client_email && parsed.private_key) {
+        return {
+          client_email: parsed.client_email,
+          private_key: normalizePrivateKey(parsed.private_key),
+        };
+      }
+    } catch (error) {
+      console.error("Invalid GOOGLE_SERVICE_ACCOUNT_JSON secret:", error);
+    }
+  }
+
+  const privateKey = Deno.env.get("GOOGLE_PRIVATE_KEY");
+  if (privateKey) {
+    return {
+      client_email: DEFAULT_SERVICE_ACCOUNT_EMAIL,
+      private_key: normalizePrivateKey(privateKey),
+    };
+  }
+
+  throw new Error("Google service account is not configured");
+}
+
+function buildSheetRange(sheetName: string) {
+  const escapedSheetName = sheetName.replace(/'/g, "''");
+  return `'${escapedSheetName}'!A:J`;
+}
+
+async function getAccessToken(serviceAccount: ServiceAccount) {
   const header = toBase64Url(btoa(JSON.stringify({ alg: "RS256", typ: "JWT" })));
   const now = Math.floor(Date.now() / 1000);
   const claimSet = toBase64Url(btoa(JSON.stringify({
@@ -52,13 +123,45 @@ async function getAccessToken(serviceAccount: { client_email: string; private_ke
   });
 
   const tokenBody = await tokenRes.text();
-  console.log("Token response status:", tokenRes.status, "body:", tokenBody);
   if (!tokenRes.ok) {
+    console.error("Google token request failed:", { status: tokenRes.status, body: tokenBody });
     throw new Error(`Token request failed: ${tokenBody}`);
   }
 
   const { access_token } = JSON.parse(tokenBody);
   return access_token as string;
+}
+
+async function getSheetMetadata(accessToken: string): Promise<SheetMetadataResult> {
+  const metadataUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}?fields=properties.title,sheets.properties.title`;
+  const metadataRes = await fetch(metadataUrl, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  const metadataBody = await metadataRes.text();
+
+  if (!metadataRes.ok) {
+    return {
+      ok: false,
+      status: metadataRes.status,
+      body: metadataBody,
+    };
+  }
+
+  const metadata = JSON.parse(metadataBody) as {
+    properties?: { title?: string };
+    sheets?: Array<{ properties?: { title?: string } }>;
+  };
+
+  return {
+    ok: true,
+    spreadsheetTitle: metadata.properties?.title ?? null,
+    sheetTitles: (metadata.sheets ?? [])
+      .map((sheet) => sheet.properties?.title)
+      .filter((title): title is string => Boolean(title)),
+  };
 }
 
 Deno.serve(async (req) => {
@@ -70,29 +173,67 @@ Deno.serve(async (req) => {
     const { firstName, lastName, email, phone, address, items, totalPrice, shippingFee } = await req.json();
 
     if (!firstName || !lastName || !email || !phone || !address) {
-      return new Response(JSON.stringify({ error: "Missing fields" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return jsonResponse({ success: false, code: "MISSING_FIELDS", message: "Champs obligatoires manquants." }, 400);
+    }
+
+    const serviceAccount = getServiceAccount();
+    const accessToken = await getAccessToken(serviceAccount);
+    const sheetName = Deno.env.get("GOOGLE_SHEET_NAME")?.trim() || DEFAULT_SHEET_NAME;
+    const metadata = await getSheetMetadata(accessToken);
+
+    if (!metadata.ok) {
+      console.error("Sheets metadata request failed:", metadata);
+
+      if (metadata.status === 403) {
+        return jsonResponse({
+          success: false,
+          code: "SHEET_PERMISSION_DENIED",
+          message: `Le compte de service ${serviceAccount.client_email} n'a pas accès au Google Sheet. Vérifie le partage en mode Éditeur.`,
+        });
+      }
+
+      return jsonResponse({
+        success: false,
+        code: "SHEET_METADATA_FAILED",
+        message: "Impossible de vérifier l'accès au Google Sheet pour le moment.",
       });
     }
 
-    const serviceAccount = {
-      client_email: "service-account@automatic-gamma-492816-m5.iam.gserviceaccount.com",
-      private_key: "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCzUnpR9Iea8Cz3\nxClGnRCxgBjCjZBgQX0YFJQcZjb9xDaE36Bc5FTL+79/u3CwngF2d+9c9RZKv43n\nHiJTwk/cpX6jI5pqX/C/Vdqpbt/fg8cmPQEA/duXbUmr7jcNHuUJCod3/cLLF6IO\n3iKtdz8jZ7JncrrU1en7YjZJLgX3akojDwgInxW++U+fcPYdJ1rcRDsD4Y71dcj+\nJ+6Ce8cKQw3R0gFql0BsBQH6MCEFUXI3lCe9VvpJs3itn7dihnh3v5k5XeC3w6Az\n8K0iF9CUvvf5YIUqbvIq4WmGSSk7v7hZLmI+zEoiGn+Lu4cdCxmNZzaMwnk60DF5\ncng7m1BrAgMBAAECggEADMGTPf09IEJxkHZ90S4fH+FS4ZQcbxx5f5sHJjYHN2ob\nzrvxtmnvtksERlvZGldDF2BUwLIWkd6qg4RbQMYT1EhZh9ViiKqmf5Xl5iOi/U1s\nf0XbqmxkkJMPqJFbjS1jcY80L873amcV+iTHJrvS2/vmbwF0VOuap21HG1GQzxa8\nDtBt5LagmwF9tjraMFolaJOsZApg4DkhVfr3OkJE3VRC5SLqvcSFkRA7j02aKKYI\nb0B9qzkIH264sDvAJ2mflLFeXQ3CD4ICLLukYpTlHKRt4//g5HXT3YPlm4Hg9tiI\nIU9uX1IKFq/HhhvcklM/ubByCnCH26WF3SWa5P55wQKBgQDZfs6rOsERyTj+no/7\nm5/3Kaa680Ypn4F+lWkBMfOm1aiBF1YJDIAX7OBkm5nUH1t/F+DwsxXnKhwEiBDT\njp85BjOJk/GDaIWE7zTQACs9erM0oxkVmle6vRMSTXZ8b9HO1+RDSCJCH2zMPgkI\n4ntXvbw8eh8+MKkhjQxsAJRJOwKBgQDTEZwG2+VpPOl2B4wPvubzFpsH7tlJTC34\n9/CcarKQ6DbRLpQjYYkVFJ/puQS0AmUIP9PkW7SJKKkg9RoEDVqCMwFLlkLKL3/o\nmU73el8/cPEoBa5KwNAkdyd0zCATOQMqFx0cSVbRKxndl4hkoSWqCaVH47Yaob5t\nPLWO42wikQKBgHjb8HhSQ+tgSB2lexk0F6Y/LPmCKiEDE/CFkj4pxd2VqPdjQlnw\n6lVhOihuFwM7EZsEZ+kZezhjvAIAomkNPglwGr9+yJxfPqLqUgyrq1uUjXTYlR3e\nEJYibzCifw8TDCHG8n843GCmGc09Q8P+JtBRDQMGUco7PCD6wkZZ5Az1AoGAEW7h\n6TseXqvWSJZk/iPxZWCXm3ch4Uj2fxrTd8fkSc20QWDMgYOb0+7pKl/KwKd1+tFy\nyei9J5sBJSS5al5D/H8D+19E0vhLY0XOXOhxl4bXlEur0qbMSkbBLodxmsTZuw8/\nq0dvcUVTFJdgf5dDyiCT0zU+pEJ5vQIHqO6lztECgYEAgIItCnMOMyZjtex2jA1v\nAYAsNpZg4WeWXiXyOV67srvyBxF6WckgxIwQiZzJAp6NWqlFSfMHB2uqA9EgUjg+\ncE4ZxwWjnHcs74Yk3079Ax5A2hxJ2NOaRJxRHBK+1xpevcKUOymkCFIXmGrA+xfk\n7q5T+jxzqwnMXVsjlo9HdjE=\n-----END PRIVATE KEY-----\n",
-    };
-    const accessToken = await getAccessToken(serviceAccount);
+    if (!metadata.sheetTitles.includes(sheetName)) {
+      console.error("Configured sheet tab not found:", { sheetName, availableSheets: metadata.sheetTitles });
+      return jsonResponse({
+        success: false,
+        code: "SHEET_TAB_NOT_FOUND",
+        message: `L'onglet \"${sheetName}\" est introuvable dans le Google Sheet.`,
+        availableSheets: metadata.sheetTitles,
+      });
+    }
 
     const itemsSummary = (items || [])
-      .map((i: { name: string; size?: string; quantity: number; price: number }) =>
+      .map((i: OrderItem) =>
         `${i.name}${i.size ? ` (${i.size})` : ""} x${i.quantity} — ${i.price}€`
       )
       .join(" | ");
 
     const now = new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" });
+    const normalizedTotalPrice = typeof totalPrice === "number" ? totalPrice : Number(totalPrice ?? 0);
+    const normalizedShippingFee = typeof shippingFee === "number" ? shippingFee : Number(shippingFee ?? 0);
 
-    const values = [[now, lastName, firstName, email, phone, address, itemsSummary, `${totalPrice}€`, `${shippingFee}€`, `${totalPrice + shippingFee}€`]];
+    const values = [[
+      now,
+      lastName,
+      firstName,
+      email,
+      phone,
+      address,
+      itemsSummary,
+      `${normalizedTotalPrice}€`,
+      `${normalizedShippingFee}€`,
+      `${normalizedTotalPrice + normalizedShippingFee}€`,
+    ]];
 
-    const appendUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Feuille 1:append?valueInputOption=USER_ENTERED`;
+    const range = buildSheetRange(sheetName);
+    const appendUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
 
     const res = await fetch(appendUrl, {
       method: "POST",
@@ -103,20 +244,35 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ values }),
     });
 
+    const appendBody = await res.text();
     if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Sheets API error [${res.status}]: ${err}`);
+      console.error("Sheets append failed:", { status: res.status, body: appendBody, range });
+
+      if (res.status === 403) {
+        return jsonResponse({
+          success: false,
+          code: "SHEET_APPEND_DENIED",
+          message: `L'accès au Google Sheet fonctionne, mais l'écriture dans l'onglet \"${sheetName}\" a été refusée. Vérifie si l'onglet ou certaines colonnes sont protégés.`,
+          availableSheets: metadata.sheetTitles,
+        });
+      }
+
+      return jsonResponse({
+        success: false,
+        code: "SHEET_APPEND_FAILED",
+        message: "Impossible d'enregistrer la commande dans le Google Sheet pour le moment.",
+      });
     }
 
-    return new Response(JSON.stringify({ success: true }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ success: true });
   } catch (error) {
     console.error("submit-order error:", error);
     const msg = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: msg }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return jsonResponse({
+      success: false,
+      code: "SERVICE_FAILED",
+      message: "Impossible d'envoyer la commande pour le moment.",
+      error: msg,
     });
   }
 });

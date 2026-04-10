@@ -36,6 +36,11 @@ export function CartSheet() {
         },
       });
       if (error) throw error;
+      if (!data?.success) {
+        console.error("submit-order rejected:", data);
+        toast.error(typeof data?.message === "string" ? data.message : "Erreur lors de l'envoi de la commande");
+        return;
+      }
       toast.success("Commande envoyée avec succès !");
       clearCart();
       setShowCheckout(false);
