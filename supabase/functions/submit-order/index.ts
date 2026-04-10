@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
 
     const values = [[now, lastName, firstName, email, phone, address, itemsSummary, `${totalPrice}€`, `${shippingFee}€`, `${totalPrice + shippingFee}€`]];
 
-    const appendUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/A:J:append?valueInputOption=USER_ENTERED`;
+    const appendUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Sheet1:append?valueInputOption=USER_ENTERED`;
 
     const res = await fetch(appendUrl, {
       method: "POST",
