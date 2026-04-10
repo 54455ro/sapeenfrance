@@ -76,10 +76,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    const saJson = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON");
-    if (!saJson) throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON not set");
+    const privateKey = Deno.env.get("GOOGLE_PRIVATE_KEY");
+    if (!privateKey) throw new Error("GOOGLE_PRIVATE_KEY not set");
 
-    const serviceAccount = JSON.parse(saJson);
+    const serviceAccount = {
+      client_email: "service-account@automatic-gamma-492816-m5.iam.gserviceaccount.com",
+      private_key: privateKey,
+    };
     const accessToken = await getAccessToken(serviceAccount);
 
     const itemsSummary = (items || [])
