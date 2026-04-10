@@ -51,12 +51,13 @@ async function getAccessToken(serviceAccount: { client_email: string; private_ke
     body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
   });
 
+  const tokenBody = await tokenRes.text();
+  console.log("Token response status:", tokenRes.status, "body:", tokenBody);
   if (!tokenRes.ok) {
-    const err = await tokenRes.text();
-    throw new Error(`Token request failed: ${err}`);
+    throw new Error(`Token request failed: ${tokenBody}`);
   }
 
-  const { access_token } = await tokenRes.json();
+  const { access_token } = JSON.parse(tokenBody);
   return access_token as string;
 }
 
