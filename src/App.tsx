@@ -21,6 +21,7 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Catalog />} />
             <Route path="/product/:id" element={<ProductDetail />} />
+            <Route path="/auth" element={<Auth />} />
             <Route path="/128089434348958757" element={<Admin />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
