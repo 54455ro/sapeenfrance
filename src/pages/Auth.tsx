@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -14,73 +14,137 @@ const Auth = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [supportsManagedAuthBridge, setSupportsManagedAuthBridge] = useState(false);
+  const [isCheckingAuthBridge, setIsCheckingAuthBridge] = useState(true);
 
-  // Login state
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
-
-  // Signup state
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupConfirm, setSignupConfirm] = useState("");
 
+  useEffect(() => {
+    let isActive = true;
+    const controller = new AbortController();
+
+    const checkAuthBridgeSupport = async () => {
+      try {
+        const probeUrl = `/~oauth/initiate?provider=probe&redirect_uri=${encodeURIComponent(window.location.origin)}`;
+        const response = await fetch(probeUrl, {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+        });
+
+        const contentType = response.headers.get("content-type") ?? "";
+        const isHtmlFallback = contentType.includes("text/html");
+
+        if (isActive) {
+          setSupportsManagedAuthBridge(response.status !== 404 && !isHtmlFallback);
+        }
+      } catch {
+        if (isActive) {
+          setSupportsManagedAuthBridge(false);
+        }
+      } finally {
+        if (isActive) {
+          setIsCheckingAuthBridge(false);
+        }
+      }
+    };
+
+    void checkAuthBridgeSupport();
+
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
+  }, []);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+
     const { error } = await supabase.auth.signInWithPassword({
       email: loginEmail,
       password: loginPassword,
     });
+
     setLoading(false);
+
     if (error) {
       toast.error(error.message);
-    } else {
-      toast.success("Connexion réussie !");
-      navigate("/");
+      return;
     }
+
+    toast.success("Connexion réussie !");
+    navigate("/");
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (signupPassword !== signupConfirm) {
       toast.error("Les mots de passe ne correspondent pas");
       return;
     }
+
     if (signupPassword.length < 6) {
       toast.error("Le mot de passe doit faire au moins 6 caractères");
       return;
     }
+
     setLoading(true);
+
     const { error } = await supabase.auth.signUp({
       email: signupEmail,
       password: signupPassword,
-      options: { emailRedirectTo: window.location.origin },
+      options: supportsManagedAuthBridge
+        ? {
+            emailRedirectTo: `${window.location.origin}/auth`,
+          }
+        : undefined,
     });
+
     setLoading(false);
+
     if (error) {
       toast.error(error.message);
-    } else {
-      toast.success("Compte créé ! Vérifiez votre email pour confirmer votre inscription.");
+      return;
     }
+
+    toast.success("Compte créé ! Vérifiez votre email pour confirmer votre inscription.");
   };
 
   const handleGoogleLogin = async () => {
+    if (!supportsManagedAuthBridge) {
+      toast.error("Google n'est pas disponible sur cet hébergement. Utilisez l'email et le mot de passe.");
+      return;
+    }
+
     setGoogleLoading(true);
+
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
+
     if (result.error) {
       toast.error("Erreur lors de la connexion avec Google");
       setGoogleLoading(false);
       return;
     }
-    if (result.redirected) return;
+
+    if (result.redirected) {
+      return;
+    }
+
+    setGoogleLoading(false);
     toast.success("Connexion réussie !");
     navigate("/");
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold">Bienvenue</CardTitle>
@@ -89,14 +153,14 @@ const Auth = () => {
         <CardContent>
           <Button
             variant="outline"
-            className="w-full mb-6"
+            className="mb-3 w-full"
             onClick={handleGoogleLogin}
-            disabled={googleLoading}
+            disabled={googleLoading || isCheckingAuthBridge || !supportsManagedAuthBridge}
           >
-            {googleLoading ? (
+            {googleLoading || isCheckingAuthBridge ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
-              <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
+              <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
                   fill="#4285F4"
@@ -115,8 +179,18 @@ const Auth = () => {
                 />
               </svg>
             )}
-            Continuer avec Google
+            {isCheckingAuthBridge
+              ? "Vérification de Google..."
+              : supportsManagedAuthBridge
+                ? "Continuer avec Google"
+                : "Google indisponible ici"}
           </Button>
+
+          {!isCheckingAuthBridge && !supportsManagedAuthBridge && (
+            <div className="mb-6 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+              L'inscription et la connexion par email fonctionnent partout. Google s'active seulement sur un domaine compatible.
+            </div>
+          )}
 
           <div className="relative mb-6">
             <div className="absolute inset-0 flex items-center">
@@ -128,7 +202,7 @@ const Auth = () => {
           </div>
 
           <Tabs defaultValue="login">
-            <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsList className="mb-4 grid w-full grid-cols-2">
               <TabsTrigger value="login">Connexion</TabsTrigger>
               <TabsTrigger value="signup">Inscription</TabsTrigger>
             </TabsList>
