@@ -3,6 +3,7 @@ import { fetchProducts } from "@/lib/supabase-helpers";
 import { ProductCard } from "@/components/ProductCard";
 import { Input } from "@/components/ui/input";
 import { useMemo, useState } from "react";
+import { Search, ShoppingBag } from "lucide-react";
 import { Search, ShoppingBag, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CartSheet } from "@/components/CartSheet";
@@ -13,32 +14,11 @@ export default function Catalog() {
   const { data: products, isLoading } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
-  });
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-
-  const categories = useMemo(() => {
-    if (!products) return [];
-    const cats = new Set(products.map((p) => p.category).filter(Boolean) as string[]);
-    return Array.from(cats).sort();
-  }, [products]);
-
-  const filtered = products?.filter((p) => {
-    const matchesSearch =
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.category?.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory = !selectedCategory || p.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-10">
-        <div className="container flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2">
+@@ -37,49 +39,58 @@
             <ShoppingBag className="h-6 w-6 text-primary" />
             <span className="text-xl font-bold text-foreground">Catalogue</span>
           </div>
+          <CartSheet />
           <div className="flex items-center gap-2">
             <CartSheet />
             <button
@@ -94,16 +74,3 @@ export default function Catalog() {
         ) : filtered && filtered.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filtered.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-20 text-muted-foreground">
-            <ShoppingBag className="h-16 w-16 mx-auto mb-4 opacity-30" />
-            <p className="text-lg">Aucun produit trouvé</p>
-          </div>
-        )}
-      </main>
-    </div>
-  );
-}
