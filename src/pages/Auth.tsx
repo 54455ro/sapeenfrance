@@ -20,7 +20,7 @@ export default function Auth() {
       } = await supabase.auth.getSession();
 
       if (session) {
-        navigate("/catalog");
+        navigate("/");
       }
     };
 
@@ -30,7 +30,7 @@ export default function Auth() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
-        navigate("/catalog");
+        navigate("/");
       }
     });
 
