@@ -66,7 +66,7 @@ export default function Auth() {
           return;
         }
 
-        navigate("/catalog");
+        navigate("/");
       } else {
         const { error } = await supabase.auth.signUp({
           email,
@@ -79,7 +79,7 @@ export default function Auth() {
         }
 
         // Redirection directe après inscription
-        navigate("/catalog");
+        navigate("/");
       }
     } catch (error) {
       setMessage("Une erreur est survenue.");
