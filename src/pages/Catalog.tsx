@@ -3,11 +3,13 @@ import { fetchProducts } from "@/lib/supabase-helpers";
 import { ProductCard } from "@/components/ProductCard";
 import { Input } from "@/components/ui/input";
 import { useMemo, useState } from "react";
-import { Search, ShoppingBag } from "lucide-react";
+import { Search, ShoppingBag, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CartSheet } from "@/components/CartSheet";
+import { useNavigate } from "react-router-dom";
 
 export default function Catalog() {
+  const navigate = useNavigate();
   const { data: products, isLoading } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
@@ -37,7 +39,16 @@ export default function Catalog() {
             <ShoppingBag className="h-6 w-6 text-primary" />
             <span className="text-xl font-bold text-foreground">Catalogue</span>
           </div>
-          <CartSheet />
+          <div className="flex items-center gap-2">
+            <CartSheet />
+            <button
+              onClick={() => navigate("/auth")}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-muted transition-colors"
+              aria-label="Créer un compte"
+            >
+              <UserRound className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       </header>
 
