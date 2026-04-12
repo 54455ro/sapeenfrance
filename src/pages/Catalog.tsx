@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Search, ShoppingBag, UserRound } from "lucide-react";
+import { Search, ShoppingBag, UserRound, LogOut } from "lucide-react";
 
+import { supabase } from "@/integrations/supabase/client";
 import { fetchProducts } from "@/lib/supabase-helpers";
 import { ProductCard } from "@/components/ProductCard";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,17 @@ export default function Catalog() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [user, setUser] = useState<{ email?: string } | null>(null);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   const { data: products, isLoading } = useQuery({
     queryKey: ["products"],
@@ -26,18 +38,20 @@ export default function Catalog() {
 
   const filtered = useMemo(() => {
     if (!products) return [];
-
     return products.filter((product) => {
       const matchesSearch =
         product.name?.toLowerCase().includes(search.toLowerCase()) ||
         product.description?.toLowerCase().includes(search.toLowerCase());
-
       const matchesCategory =
         selectedCategory === null || product.category === selectedCategory;
-
       return matchesSearch && matchesCategory;
     });
   }, [products, search, selectedCategory]);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -50,13 +64,24 @@ export default function Catalog() {
 
           <div className="flex items-center gap-2">
             <CartSheet />
-            <button
-              onClick={() => navigate("/auth")}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:bg-muted"
-              aria-label="Créer un compte"
-            >
-              <UserRound className="h-5 w-5" />
-            </button>
+            {user ? (
+              <button
+                onClick={handleLogout}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-primary bg-primary/10 text-primary transition-colors hover:bg-primary/20"
+                aria-label="Se déconnecter"
+                title="Se déconnecter"
+              >
+                <LogOut className="h-5 w-5" />
+              </button>
+            ) : (
+              <button
+                onClick={() => navigate("/auth")}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:bg-muted"
+                aria-label="Se connecter"
+              >
+                <UserRound className="h-5 w-5" />
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -81,7 +106,6 @@ export default function Catalog() {
             >
               Tout
             </Badge>
-
             {categories.map((cat) => (
               <Badge
                 key={cat}
