@@ -35,9 +35,7 @@ export default function Auth() {
       } else {
         const { error } = await supabase.auth.signUp({ email, password });
         if (error) { setMessage(error.message); return; }
-        setMessage("Un email de confirmation vous a été envoyé. Vérifiez votre boîte mail.");
-        setLoading(false);
-        return;
+        // Auto-confirmed, redirect handled by onAuthStateChange
       }
     } catch {
       setMessage("Une erreur est survenue.");
