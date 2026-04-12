@@ -1,9 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchProducts, createProduct, updateProduct, deleteProduct, addProductImage, deleteProductImage, saveProductSizes, type Product, type ProductWithImages } from "@/lib/supabase-helpers";
 import { ProductForm, type SizeEntry } from "@/components/ProductForm";
+import { ReviewsTab } from "@/components/ReviewsTab";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState } from "react";
 import { Plus, Pencil, Trash2, ArrowLeft, Package } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -166,13 +168,24 @@ export default function Admin() {
             <DialogDescription>Modifiez les informations du produit ci-dessous.</DialogDescription>
           </DialogHeader>
           {editing && (
-            <ProductForm
-              product={editing}
-              existingImages={getExistingImages(editing)}
-              existingSizes={getExistingSizes(editing)}
-              onSubmit={async (data, extraImages, sizes) => { await editMutation.mutateAsync({ id: editing.id, data, extraImages, sizes }); }}
-              onCancel={() => setEditing(null)}
-            />
+            <Tabs defaultValue="product" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="product">Produit</TabsTrigger>
+                <TabsTrigger value="reviews">Avis clients</TabsTrigger>
+              </TabsList>
+              <TabsContent value="product">
+                <ProductForm
+                  product={editing}
+                  existingImages={getExistingImages(editing)}
+                  existingSizes={getExistingSizes(editing)}
+                  onSubmit={async (data, extraImages, sizes) => { await editMutation.mutateAsync({ id: editing.id, data, extraImages, sizes }); }}
+                  onCancel={() => setEditing(null)}
+                />
+              </TabsContent>
+              <TabsContent value="reviews">
+                <ReviewsTab productId={editing.id} />
+              </TabsContent>
+            </Tabs>
           )}
         </DialogContent>
       </Dialog>
