@@ -81,6 +81,41 @@ export type Database = {
           },
         ]
       }
+      product_reviews: {
+        Row: {
+          author: string
+          comment: string | null
+          created_at: string
+          id: string
+          product_id: string
+          rating: number
+        }
+        Insert: {
+          author: string
+          comment?: string | null
+          created_at?: string
+          id?: string
+          product_id: string
+          rating?: number
+        }
+        Update: {
+          author?: string
+          comment?: string | null
+          created_at?: string
+          id?: string
+          product_id?: string
+          rating?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_sizes: {
         Row: {
           created_at: string
