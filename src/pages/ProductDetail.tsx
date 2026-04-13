@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/contexts/CartContext";
 import { CartSheet } from "@/components/CartSheet";
 import { toast } from "sonner";
+import { ProductReviews } from "@/components/ProductReviews";
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
@@ -144,6 +145,9 @@ export default function ProductDetail() {
                 <p className="text-muted-foreground leading-relaxed whitespace-pre-line">{product.description}</p>
               </div>
             )}
+
+            {/* Avis clients */}
+            <ProductReviews productId={product.id} />
           </div>
 
           {/* Right: Product info */}
